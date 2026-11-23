@@ -1,0 +1,13 @@
+# Environnement virtuel
+.venv/
+
+# Fichiers générés par Python
+__pycache__/
+*.pyc
+
+# Secrets (mots de passe, tokens) : ne jamais les publier
+.env
+
+# Données locales
+*.db
+*.log
