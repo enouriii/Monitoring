@@ -17,5 +17,11 @@ def check_http(url):
         "temps_ms": round(duree * 1000),
     }
 if __name__ == "__main__":
-    resultat = check_http("https://www.python.org")
-    print(resultat)
+    sites = [
+        "https://www.python.org",
+        "https://github.com",
+        "https://www.wikipedia.org",
+    ]
+    for site in sites:
+        resultat = check_http(site)
+        print(f"{resultat['url']} : code {resultat['code']} en {resultat['temps_ms']} ms")
