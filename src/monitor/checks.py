@@ -5,10 +5,17 @@ import time
 import requests
 
 def check_http(url):
-    """Envoie une requête GET à l'URL et affiche le code de réponse."""
+    """Envoie une requête GET et retourne un dictionnaire de résultat."""
+    debut = time.perf_counter()
     reponse = requests.get(url, timeout=5)
-    print(f"{url} -> code {reponse.status_code}")
-   
+    duree = time.perf_counter() - debut
+
+    return {
+        "url": url,
+        "ok": reponse.status_code < 400,
+        "code": reponse.status_code,
+        "temps_ms": round(duree * 1000),
+    }
 if __name__ == "__main__":
-    check_http("https://www.python.org")
-    check_http("https://github.com")
+    resultat = check_http("https://www.python.org")
+    print(resultat)
