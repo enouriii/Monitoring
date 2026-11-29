@@ -1,3 +1,5 @@
+# Éléments locaux ou générés à ne pas inclure dans le dépôt Git.
+
 # Environnement virtuel
 .venv/
 
