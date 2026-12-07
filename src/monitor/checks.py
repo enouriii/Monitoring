@@ -1,6 +1,8 @@
 """Vérifications de disponibilité : HTTP, port TCP, ping."""
+import platform
+import re
 import socket
-
+import subprocess
 import time
 
 import requests
@@ -88,13 +90,54 @@ def check_port(host, port, timeout=3):
         )
 
     return _construire_resultat(cible, debut, True)
+HOTE_VALIDE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.:-]*$")
+
+
+def check_ping(host, timeout=3):
+    """Envoie un ping et retourne le même format de résultat que check_http."""
+    debut = time.perf_counter()
+
+    if not HOTE_VALIDE.match(host):
+        return _construire_resultat(debut=debut, url=host, ok=False,
+                                    erreur="nom d'hôte invalide")
+
+    systeme = platform.system()
+    if systeme == "Windows":
+        commande = ["ping", "-n", "1", "-w", str(timeout * 1000), host]
+    elif systeme == "Darwin":  # macOS
+        commande = ["ping", "-c", "1", host]
+    else:  # Linux
+        commande = ["ping", "-c", "1", "-W", str(timeout), host]
+
+    try:
+        resultat = subprocess.run(
+            commande,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=timeout + 2,
+        )
+    except subprocess.TimeoutExpired:
+        return _construire_resultat(url=host, debut=debut, ok=False,
+                                    erreur=f"timeout (plus de {timeout} s)")
+    except FileNotFoundError:
+        return _construire_resultat(url=host, debut=debut, ok=False,
+                                    erreur="commande ping introuvable")
+
+    reponse_recue = resultat.returncode == 0 and "ttl" in resultat.stdout.lower()
+    if reponse_recue:
+        return _construire_resultat(url=host, debut=debut, ok=True)
+    return _construire_resultat(url=host, debut=debut, ok=False,
+                                erreur="hôte injoignable ou introuvable")
 if __name__ == "__main__":
     tests = [
-        ("google.com", 443),                     # ouvert
-        ("google.com", 12345),                   # fermé : timeout probable
-        ("127.0.0.1", 9999),                     # refusé : rien n'écoute
-        ("site-qui-nexiste-pas-12345.com", 443), # DNS introuvable
+        "8.8.8.8",                        # DNS de Google : doit répondre
+        "google.com",                     # nom de domaine
+        "192.0.2.1",                      # adresse réservée aux tests : ne répond jamais
+        "site-qui-nexiste-pas-12345.com", # introuvable
+        "8.8.8.8 & echo piratage",        # tentative d'injection
+        "-t",                             # tentative d'option
     ]
-    for host, port in tests:
-        r = check_port(host, port)
-        print(f"{r['url']} -> ok={r['ok']} en {r['temps_ms']} ms, erreur={r['erreur']}")
+    for host in tests:
+        r = check_ping(host)
+        print(f"{host!r} -> ok={r['ok']} en {r['temps_ms']} ms, erreur={r['erreur']}")
