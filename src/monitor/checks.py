@@ -5,27 +5,39 @@ import time
 import requests
 
 def check_http(url):
-    """Envoie une requête GET et retourne un dictionnaire de résultat."""
-    # Mesure le temps écoulé pendant la requête HTTP.
-    debut = time.perf_counter()
-    # Le délai limite l'attente si le site ne répond pas.
-    reponse = requests.get(url, timeout=5)
-    duree = time.perf_counter() - debut
+    """Envoie une requête GET et retourne un dictionnaire de résultat.
 
-    # Considère les réponses HTTP 4xx et 5xx comme des échecs.
+    Ne plante jamais : si le site est injoignable, ok vaut False
+    et la clé "erreur" contient la raison.
+    """
+    debut = time.perf_counter()
+
+    try:
+        reponse = requests.get(url, timeout=5)
+    except requests.RequestException as erreur:
+        duree = time.perf_counter() - debut
+        return {
+            "url": url,
+            "ok": False,
+            "code": None,
+            "temps_ms": round(duree * 1000),
+            "erreur": str(erreur),
+        }
+
+    duree = time.perf_counter() - debut
     return {
         "url": url,
         "ok": reponse.status_code < 400,
         "code": reponse.status_code,
         "temps_ms": round(duree * 1000),
+        "erreur": None,
     }
 if __name__ == "__main__":
-    # Exécute le contrôle sur quelques sites lorsque ce fichier est lancé directement.
     sites = [
         "https://www.python.org",
-        "https://github.com",
-        "https://www.wikipedia.org",
+        "https://site-qui-nexiste-pas-12345.com",
+        "https://httpbin.org/status/500",
     ]
     for site in sites:
         resultat = check_http(site)
-        print(f"{resultat['url']} : code {resultat['code']} en {resultat['temps_ms']} ms")
+        print(resultat)
