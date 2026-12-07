@@ -1,0 +1,14 @@
+# Liste des cibles à surveiller
+cibles:
+  - nom: Site Python
+    type: http
+    host: https://www.python.org
+
+  - nom: GitHub (HTTPS)
+    type: port
+    host: github.com
+    port: 443
+
+  - nom: DNS Google
+    type: ping
+    host: 8.8.8.8
