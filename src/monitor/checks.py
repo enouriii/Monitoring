@@ -1,4 +1,5 @@
 """Vérifications de disponibilité : HTTP, port TCP, ping."""
+import socket
 
 import time
 
@@ -62,14 +63,38 @@ def check_http(url):
     return _construire_resultat(
         url, debut, reponse.status_code < 400, code=reponse.status_code
     )
+def check_port(host, port, timeout=3):
+    """Vérifie qu'un port TCP accepte les connexions.
+
+    Retourne le même format de dictionnaire que check_http.
+    """
+    cible = f"{host}:{port}"
+    debut = time.perf_counter()
+
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            pass
+    except TimeoutError:
+        return _construire_resultat(
+            cible, debut, False, erreur=f"timeout (plus de {timeout} s)"
+        )
+    except ConnectionRefusedError:
+        return _construire_resultat(cible, debut, False, erreur="connexion refusée")
+    except socket.gaierror:
+        return _construire_resultat(cible, debut, False, erreur="DNS introuvable")
+    except OSError as erreur:
+        return _construire_resultat(
+            cible, debut, False, erreur=f"erreur réseau : {erreur}"
+        )
+
+    return _construire_resultat(cible, debut, True)
 if __name__ == "__main__":
-    sites = [
-        "https://www.python.org",                  # OK
-        "https://site-qui-nexiste-pas-12345.com",  # DNS introuvable
-        "http://127.0.0.1:9999",                   # connexion refusée
-        "https://httpbin.org/delay/10",            # timeout
-        "https://httpbin.org/status/500",          # le serveur répond avec une erreur
+    tests = [
+        ("google.com", 443),                     # ouvert
+        ("google.com", 12345),                   # fermé : timeout probable
+        ("127.0.0.1", 9999),                     # refusé : rien n'écoute
+        ("site-qui-nexiste-pas-12345.com", 443), # DNS introuvable
     ]
-    for site in sites:
-        r = check_http(site)
-        print(f"{r['url']} -> ok={r['ok']} code={r['code']} erreur={r['erreur']}")
+    for host, port in tests:
+        r = check_port(host, port)
+        print(f"{r['url']} -> ok={r['ok']} en {r['temps_ms']} ms, erreur={r['erreur']}")
