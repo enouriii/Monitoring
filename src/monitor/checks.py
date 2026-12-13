@@ -1,4 +1,5 @@
 """Vérifications de disponibilité : HTTP, port TCP, ping."""
+import logging
 import platform
 import re
 import socket
@@ -6,6 +7,8 @@ import subprocess
 import time
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 MARQUEURS_DNS = [
     "getaddrinfo",
@@ -46,6 +49,7 @@ def check_http(url):
     Ne plante jamais : en cas d'échec, ok vaut False et "erreur" explique pourquoi.
     """
     debut = time.perf_counter()
+    logger.debug("Requête GET vers %s", url)
 
     try:
         reponse = requests.get(url, timeout=5)
@@ -58,6 +62,7 @@ def check_http(url):
             url, debut, False, erreur=_expliquer_erreur_connexion(erreur)
         )
     except requests.RequestException as erreur:
+        logger.error("Erreur inattendue sur %s : %s", url, erreur)
         return _construire_resultat(
             url, debut, False, erreur=f"erreur inattendue : {erreur}"
         )
@@ -72,6 +77,7 @@ def check_port(host, port, timeout=3):
     """
     cible = f"{host}:{port}"
     debut = time.perf_counter()
+    logger.debug("Connexion TCP vers %s", cible)
 
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -85,6 +91,7 @@ def check_port(host, port, timeout=3):
     except socket.gaierror:
         return _construire_resultat(cible, debut, False, erreur="DNS introuvable")
     except OSError as erreur:
+        logger.error("Erreur réseau inattendue sur %s : %s", cible, erreur)
         return _construire_resultat(
             cible, debut, False, erreur=f"erreur réseau : {erreur}"
         )
@@ -98,6 +105,7 @@ def check_ping(host, timeout=3):
     debut = time.perf_counter()
 
     if not HOTE_VALIDE.match(host):
+        logger.warning("Nom d'hôte refusé : %r", host)
         return _construire_resultat(debut=debut, url=host, ok=False,
                                     erreur="nom d'hôte invalide")
 
@@ -108,7 +116,7 @@ def check_ping(host, timeout=3):
         commande = ["ping", "-c", "1", host]
     else:  # Linux
         commande = ["ping", "-c", "1", "-W", str(timeout), host]
-
+    logger.debug("Commande ping : %s", commande)
     try:
         resultat = subprocess.run(
             commande,
@@ -121,6 +129,7 @@ def check_ping(host, timeout=3):
         return _construire_resultat(url=host, debut=debut, ok=False,
                                     erreur=f"timeout (plus de {timeout} s)")
     except FileNotFoundError:
+        logger.error("La commande ping est introuvable sur ce système")
         return _construire_resultat(url=host, debut=debut, ok=False,
                                     erreur="commande ping introuvable")
 
