@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import closing
+from datetime import datetime
 
 CHEMIN_DB = "monitor.db"
 
@@ -41,7 +42,40 @@ def init_db(chemin=CHEMIN_DB):
         connexion.executescript(SCHEMA)
         connexion.commit()
 
+def synchroniser_cibles(connexion, cibles):
+    """Ajoute ou met à jour les cibles du fichier de config. Retourne {nom: id}."""
+    with connexion:
+        for cible in cibles:
+            connexion.execute(
+                """
+                INSERT INTO cibles (nom, type, host, port)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT (nom) DO UPDATE SET
+                    type = excluded.type,
+                    host = excluded.host,
+                    port = excluded.port
+                """,
+                (cible["nom"], cible["type"], cible["host"], cible.get("port")),
+            )
+    lignes = connexion.execute("SELECT nom, id FROM cibles").fetchall()
+    return dict(lignes)
 
+
+def enregistrer_resultat(connexion, cible_id, resultat):
+    """Enregistre un résultat de vérification. Retourne l'id de la ligne créée."""
+    date = datetime.now().isoformat(timespec="seconds")
+
+    erreur = resultat["erreur"]
+    if erreur is None and not resultat["ok"] and resultat.get("code") is not None:
+        erreur = f"code HTTP {resultat['code']}"
+
+    with connexion:
+        curseur = connexion.execute(
+            "INSERT INTO resultats (cible_id, date, ok, temps_ms, erreur) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (cible_id, date, int(resultat["ok"]), resultat["temps_ms"], erreur),
+        )
+    return curseur.lastrowid
 if __name__ == "__main__":
     init_db()
     init_db()  # un deuxième appel ne doit provoquer aucune erreur

@@ -2,7 +2,9 @@
 
 import argparse
 import logging
+import sqlite3
 import sys
+from contextlib import closing
 
 from rich.console import Console
 from rich.markup import escape
@@ -10,6 +12,12 @@ from rich.table import Table
 
 from src.monitor.checks import check_http, check_ping, check_port
 from src.monitor.config import ConfigError, charger_config
+from src.monitor.storage import (
+    connecter,
+    enregistrer_resultat,
+    init_db,
+    synchroniser_cibles,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +40,17 @@ def verifier_cible(cible):
         raison = resultat["erreur"] or f"code {resultat['code']}"
         logger.warning("KO  %s (%s) : %s", cible["nom"], type_cible, raison)
     return resultat
+def executer_verifications(console, config):
+    """Vérifie chaque cible, enregistre chaque résultat en base et retourne la liste."""
+    resultats = []
+    with closing(connecter()) as connexion:
+        ids = synchroniser_cibles(connexion, config["cibles"])
+        with console.status("Vérification en cours..."):
+            for cible in config["cibles"]:
+                resultat = verifier_cible(cible)
+                enregistrer_resultat(connexion, ids[cible["nom"]], resultat)
+                resultats.append((cible, resultat))
+    return resultats
 
 
 def afficher_tableau(console, resultats):
@@ -93,9 +112,10 @@ def lire_arguments():
 
 
 def main():
-    """Lit la config, vérifie chaque cible, affiche le tableau.
+    """Lit la config, vérifie chaque cible, enregistre en base, affiche le tableau.
 
-    Code de sortie : 0 = tout OK, 1 = erreur de config, 2 = au moins une cible KO.
+    Code de sortie : 0 = tout OK, 1 = erreur de config,
+    2 = au moins une cible KO, 3 = erreur de base de données.
     """
     args = lire_arguments()
     configurer_logs(args.log_level)
@@ -110,10 +130,13 @@ def main():
         console.print(f"[bold red]Erreur de configuration :[/] {escape(str(erreur))}")
         return 1
 
-    resultats = []
-    with console.status("Vérification en cours..."):
-        for cible in config["cibles"]:
-            resultats.append((cible, verifier_cible(cible)))
+    try:
+        init_db()
+        resultats = executer_verifications(console, config)
+    except sqlite3.Error as erreur:
+        logger.error("Erreur de base de données : %s", erreur)
+        console.print(f"[bold red]Erreur de base de données :[/] {escape(str(erreur))}")
+        return 3
 
     afficher_tableau(console, resultats)
 

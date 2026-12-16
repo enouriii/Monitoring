@@ -12,3 +12,8 @@ cibles:
   - nom: DNS Google
     type: ping
     host: 8.8.8.8
+
+  - nom: Test refusé
+    type: port
+    host: 127.0.0.1
+    port: 9999
