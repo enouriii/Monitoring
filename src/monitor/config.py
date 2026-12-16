@@ -5,6 +5,7 @@ from pathlib import Path
 import yaml
 
 TYPES_VALIDES = {"http", "port", "ping"}
+SEUIL_ECHECS_DEFAUT = 3
 
 
 class ConfigError(Exception):
@@ -29,7 +30,10 @@ def charger_config(chemin):
 
     for numero, cible in enumerate(contenu["cibles"], start=1):
         _valider_cible(cible, numero)
-
+    if "seuil_echecs" in contenu:
+        _valider_seuil(contenu["seuil_echecs"], "Configuration")
+        contenu.setdefault("seuil_echecs", SEUIL_ECHECS_DEFAUT)
+ 
     return contenu
 
 
@@ -50,5 +54,16 @@ def _valider_cible(cible, numero):
 
     if cible["type"] == "port" and not isinstance(cible.get("port"), int):
         raise ConfigError(f"Cible n°{numero} : un 'port' numérique est obligatoire")
+    if "seuil_echecs" in cible:
+        _valider_seuil(cible["seuil_echecs"], f"Cible n°{numero}")
+def _valider_seuil(valeur, contexte):
+    """Vérifie qu'un seuil est un entier supérieur ou égal à 1."""
+    if isinstance(valeur, bool) or not isinstance(valeur, int) or valeur < 1:
+        raise ConfigError(
+            f"{contexte} : 'seuil_echecs' doit être un entier supérieur ou égal à 1"
+        )
 
 
+def seuil_pour(cible, config):
+    """Retourne le seuil d'échecs d'une cible : le sien s'il existe, sinon le seuil global."""
+    return cible.get("seuil_echecs", config["seuil_echecs"])

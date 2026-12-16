@@ -3,8 +3,10 @@
 import pytest
 
 from src.monitor.checks import check_ping, est_lent
+from src.monitor.config import ConfigError, charger_config, seuil_pour
 from src.monitor.storage import (
     connecter,
+    doit_alerter,
     enregistrer_resultat,
     init_db,
     synchroniser_cibles,
@@ -100,3 +102,74 @@ def test_ping_refuse_les_hotes_dangereux(hote):
     resultat = check_ping(hote)
     assert resultat["ok"] is False
     assert resultat["erreur"] == "nom d'hôte invalide"
+# ---------- Tests de doit_alerter ----------
+
+@pytest.mark.parametrize(
+    "statuts, seuil, attendu",
+    [
+        ([], 3, False),                              # aucune donnée
+        ([False, False], 3, False),                  # pas encore 3 résultats
+        ([False, False, False], 3, True),            # 3 échecs de suite
+        ([False] * 5, 3, True),                      # plus que le seuil
+        ([True, False, False, False], 3, True),      # un OK ancien ne compte pas
+        ([False, False, False, True], 3, False),     # récupéré : le dernier est OK
+        ([False, False, True, False, False], 3, False),  # la série est coupée par un OK
+        ([True, False], 1, True),                    # seuil 1 : alerte dès le premier KO
+        ([False, True], 1, False),                   # seuil 1 : le dernier est OK
+    ],
+)
+def test_doit_alerter(connexion, statuts, seuil, attendu):
+    cible_id = creer_cible(connexion)
+    ajouter_resultats(connexion, cible_id, statuts)
+    assert doit_alerter(connexion, cible_id, seuil) is attendu
+
+
+def test_doit_alerter_independant_par_cible(connexion):
+    cible_a = creer_cible(connexion, "A")
+    cible_b = creer_cible(connexion, "B")
+    ajouter_resultats(connexion, cible_a, [False, False, False])
+    ajouter_resultats(connexion, cible_b, [False, False, True])
+    assert doit_alerter(connexion, cible_a, 3) is True
+    assert doit_alerter(connexion, cible_b, 3) is False
+
+
+def test_doit_alerter_refuse_un_seuil_invalide(connexion):
+    cible_id = creer_cible(connexion)
+    with pytest.raises(ValueError):
+        doit_alerter(connexion, cible_id, 0)
+
+
+# ---------- Tests du seuil dans la configuration ----------
+
+CIBLE_YAML = "  - nom: A\n    type: ping\n    host: 8.8.8.8\n"
+
+
+def test_seuil_par_defaut(tmp_path):
+    fichier = tmp_path / "config.yaml"
+    fichier.write_text("cibles:\n" + CIBLE_YAML, encoding="utf-8")
+    config = charger_config(fichier)
+    assert config["seuil_echecs"] == 3
+
+
+def test_seuil_global_et_surcharge_par_cible(tmp_path):
+    fichier = tmp_path / "config.yaml"
+    fichier.write_text(
+        "seuil_echecs: 5\n"
+        "cibles:\n" + CIBLE_YAML +
+        "  - nom: B\n    type: ping\n    host: 1.1.1.1\n    seuil_echecs: 2\n",
+        encoding="utf-8",
+    )
+    config = charger_config(fichier)
+    cible_a, cible_b = config["cibles"]
+    assert seuil_pour(cible_a, config) == 5
+    assert seuil_pour(cible_b, config) == 2
+
+
+@pytest.mark.parametrize("valeur", ["0", "-1", "abc", "2.5", "true"])
+def test_seuil_invalide_refuse(tmp_path, valeur):
+    fichier = tmp_path / "config.yaml"
+    fichier.write_text(
+        f"seuil_echecs: {valeur}\ncibles:\n" + CIBLE_YAML, encoding="utf-8"
+    )
+    with pytest.raises(ConfigError):
+        charger_config(fichier)

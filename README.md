@@ -61,6 +61,7 @@ python main.py --help                       # aide
 Les cibles se décrivent dans `config.yaml` :
 
 ```yaml
+seuil_echecs: 3
 cibles:
   - nom: Site Python
     type: http
@@ -82,6 +83,7 @@ cibles:
 | `type` | oui | `http`, `port` ou `ping` |
 | `host` | oui | URL complète (`http`), nom ou IP (`port`, `ping`) |
 | `port` | pour `port` | Numéro de port TCP |
+| `seuil_echecs` | non | Échecs consécutifs avant alerte (défaut 3), au niveau global ou par cible |
 
 ## Codes de sortie
 

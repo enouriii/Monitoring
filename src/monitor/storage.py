@@ -105,3 +105,22 @@ def taux_disponibilite(connexion, cible_id):
     if total == 0:
         return None
     return round(100 * reussis / total, 1)
+def doit_alerter(connexion, cible_id, seuil=3):
+    """Dit si une cible a échoué `seuil` fois de suite (ses derniers résultats sont tous KO).
+
+    Args:
+        connexion: connexion SQLite ouverte.
+        cible_id: identifiant de la cible.
+        seuil: nombre d'échecs consécutifs à partir duquel alerter (au moins 1).
+
+    Returns:
+        True si les `seuil` derniers résultats sont tous des échecs,
+        False sinon (pas assez de résultats, ou un succès récent).
+    """
+    if seuil < 1:
+        raise ValueError("Le seuil doit être supérieur ou égal à 1")
+
+    derniers = derniers_resultats(connexion, cible_id, seuil)
+    if len(derniers) < seuil:
+        return False
+    return all(not resultat["ok"] for resultat in derniers)

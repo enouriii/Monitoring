@@ -1,4 +1,6 @@
 # Liste des cibles à surveiller
+seuil_echecs: 3
+
 cibles:
   - nom: Site Python
     type: http

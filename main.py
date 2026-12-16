@@ -11,10 +11,11 @@ from rich.markup import escape
 from rich.table import Table
 
 from src.monitor.checks import check_http, check_ping, check_port
-from src.monitor.config import ConfigError, charger_config
+from src.monitor.config import ConfigError, charger_config, seuil_pour
 from src.monitor.storage import (
     connecter,
     derniers_resultats,
+    doit_alerter,
     enregistrer_resultat,
     init_db,
     lister_cibles,
@@ -44,14 +45,23 @@ def verifier_cible(cible):
         logger.warning("KO  %s (%s) : %s", cible["nom"], type_cible, raison)
     return resultat
 def executer_verifications(console, config):
-    """Vérifie chaque cible, enregistre chaque résultat en base et retourne la liste."""
+    """Vérifie chaque cible, enregistre le résultat en base et détecte les pannes."""
     resultats = []
     with closing(connecter()) as connexion:
         ids = synchroniser_cibles(connexion, config["cibles"])
         with console.status("Vérification en cours..."):
             for cible in config["cibles"]:
                 resultat = verifier_cible(cible)
-                enregistrer_resultat(connexion, ids[cible["nom"]], resultat)
+                cible_id = ids[cible["nom"]]
+                enregistrer_resultat(connexion, cible_id, resultat)
+
+                seuil = seuil_pour(cible, config)
+                if doit_alerter(connexion, cible_id, seuil):
+                    logger.warning(
+                        "ALERTE : %s est en échec depuis au moins %d vérification(s) consécutive(s)",
+                        cible["nom"],
+                        seuil,
+                    )
                 resultats.append((cible, resultat))
     return resultats
 
