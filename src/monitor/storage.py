@@ -105,17 +105,3 @@ def taux_disponibilite(connexion, cible_id):
     if total == 0:
         return None
     return round(100 * reussis / total, 1)
-if __name__ == "__main__":
-    init_db()
-    init_db()  # un deuxième appel ne doit provoquer aucune erreur
-
-    with closing(connecter()) as connexion:
-        tables = connexion.execute(
-            "SELECT name FROM sqlite_master "
-            "WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-        ).fetchall()
-        print("Tables :", [nom for (nom,) in tables])
-
-        print("--- Colonnes de resultats ---")
-        for colonne in connexion.execute("PRAGMA table_info(resultats)"):
-            print(colonne)

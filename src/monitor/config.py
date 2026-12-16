@@ -52,11 +52,3 @@ def _valider_cible(cible, numero):
         raise ConfigError(f"Cible n°{numero} : un 'port' numérique est obligatoire")
 
 
-if __name__ == "__main__":
-    try:
-        config = charger_config("config.yaml")
-    except ConfigError as erreur:
-        print(f"Erreur : {erreur}")
-    else:
-        for cible in config["cibles"]:
-            print(f"{cible['nom']} : {cible['type']} -> {cible['host']}")

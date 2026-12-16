@@ -141,15 +141,3 @@ def check_ping(host, timeout=3):
 def est_lent(temps, seuil):
     """Retourne True si le temps de réponse (en ms) dépasse strictement le seuil."""
     return temps > seuil
-if __name__ == "__main__":
-    tests = [
-        "8.8.8.8",                        # DNS de Google : doit répondre
-        "google.com",                     # nom de domaine
-        "192.0.2.1",                      # adresse réservée aux tests : ne répond jamais
-        "site-qui-nexiste-pas-12345.com", # introuvable
-        "8.8.8.8 & echo piratage",        # tentative d'injection
-        "-t",                             # tentative d'option
-    ]
-    for host in tests:
-        r = check_ping(host)
-        print(f"{host!r} -> ok={r['ok']} en {r['temps_ms']} ms, erreur={r['erreur']}")

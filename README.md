@@ -1,0 +1,139 @@
+# Mini-monitoring d'infrastructure
+
+Outil en ligne de commande, écrit en Python, qui surveille des sites web,
+des services réseau et des machines : il vérifie leur disponibilité,
+mesure leur temps de réponse et conserve l'historique dans une base SQLite.
+
+Projet réalisé dans le cadre du cours de Python.
+
+## Fonctionnalités (version 0.1)
+
+- Trois types de vérifications : **HTTP** (code de réponse), **port TCP** et **ping**
+- Gestion des pannes : timeout, DNS introuvable, connexion refusée, certificat SSL invalide
+- Cibles décrites dans un fichier de configuration **YAML**
+- Tableau coloré dans le terminal (OK en vert, KO en rouge)
+- Historique enregistré en **SQLite** et taux de disponibilité par cible
+- Journal d'activité dans `monitor.log`
+- Tests automatiques avec **pytest**
+
+## Prérequis
+
+- Python 3.12 ou plus récent
+- Git
+
+## Installation
+
+```bash
+git clone <url-du-depot>
+cd monitoring
+python -m venv .venv
+```
+
+Activer l'environnement virtuel :
+
+```bash
+# Windows (PowerShell)
+.venv\Scripts\Activate.ps1
+
+# Linux / macOS
+source .venv/bin/activate
+```
+
+Installer les dépendances :
+
+```bash
+pip install -r requirements.txt
+```
+
+## Utilisation
+
+```bash
+python main.py                              # lance les vérifications (config.yaml)
+python main.py --config autre.yaml          # utilise un autre fichier de configuration
+python main.py --log-level DEBUG            # journal plus détaillé dans monitor.log
+python main.py --historique                 # affiche l'historique enregistré
+python main.py --historique --nombre 10     # 10 résultats récents par cible
+python main.py --help                       # aide
+```
+
+## Configuration
+
+Les cibles se décrivent dans `config.yaml` :
+
+```yaml
+cibles:
+  - nom: Site Python
+    type: http
+    host: https://www.python.org
+
+  - nom: GitHub (HTTPS)
+    type: port
+    host: github.com
+    port: 443
+
+  - nom: DNS Google
+    type: ping
+    host: 8.8.8.8
+```
+
+| Champ | Obligatoire | Description |
+|---|---|---|
+| `nom` | oui | Nom unique de la cible |
+| `type` | oui | `http`, `port` ou `ping` |
+| `host` | oui | URL complète (`http`), nom ou IP (`port`, `ping`) |
+| `port` | pour `port` | Numéro de port TCP |
+
+## Codes de sortie
+
+| Code | Signification |
+|---|---|
+| 0 | Toutes les cibles sont OK |
+| 1 | Erreur de configuration |
+| 2 | Au moins une cible est en échec |
+| 3 | Erreur de base de données |
+
+Ces codes permettent d'utiliser l'outil dans un script ou un planificateur de tâches.
+
+## Fichiers générés
+
+- `monitor.db` : base SQLite (tables `cibles` et `resultats`)
+- `monitor.log` : journal d'activité
+
+Ces fichiers ne sont pas versionnés (voir `.gitignore`).
+
+## Tests
+
+```bash
+pytest
+```
+
+## Structure du projet
+
+```
+monitoring/
+├── main.py              # point d'entrée (ligne de commande)
+├── config.yaml          # cibles à surveiller
+├── requirements.txt     # dépendances
+├── pytest.ini           # configuration des tests
+├── src/monitor/
+│   ├── checks.py        # vérifications HTTP, port TCP, ping
+│   ├── config.py        # lecture et validation du YAML
+│   └── storage.py       # base SQLite et statistiques
+├── tests/
+    └── test_checks.py
+
+```
+
+## Sécurité
+
+- Requêtes SQL toujours paramétrées (pas d'injection SQL)
+- Commande `ping` lancée avec une liste d'arguments et un nom d'hôte validé (pas d'injection de commande)
+- Lecture du YAML avec `safe_load`
+
+## Feuille de route
+
+- Alertes par e-mail et Telegram
+- Exécution concurrente et planification
+- Vérification des certificats SSL et des ressources locales
+- Statistiques et tableau de bord Streamlit
+- Docker et intégration continue
