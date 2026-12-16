@@ -13,3 +13,4 @@ __pycache__/
 # Données locales
 *.db
 *.log
+.pytest_cache/

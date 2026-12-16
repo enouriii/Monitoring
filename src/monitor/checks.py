@@ -138,6 +138,9 @@ def check_ping(host, timeout=3):
         return _construire_resultat(url=host, debut=debut, ok=True)
     return _construire_resultat(url=host, debut=debut, ok=False,
                                 erreur="hôte injoignable ou introuvable")
+def est_lent(temps, seuil):
+    """Retourne True si le temps de réponse (en ms) dépasse strictement le seuil."""
+    return temps > seuil
 if __name__ == "__main__":
     tests = [
         "8.8.8.8",                        # DNS de Google : doit répondre
