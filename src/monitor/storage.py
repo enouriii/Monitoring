@@ -76,6 +76,35 @@ def enregistrer_resultat(connexion, cible_id, resultat):
             (cible_id, date, int(resultat["ok"]), resultat["temps_ms"], erreur),
         )
     return curseur.lastrowid
+def lister_cibles(connexion):
+    """Retourne la liste des cibles : (id, nom, type, host), triée par id."""
+    return connexion.execute(
+        "SELECT id, nom, type, host FROM cibles ORDER BY id"
+    ).fetchall()
+
+
+def derniers_resultats(connexion, cible_id, n=10):
+    """Retourne les n derniers résultats d'une cible (le plus récent en premier)."""
+    lignes = connexion.execute(
+        "SELECT date, ok, temps_ms, erreur FROM resultats "
+        "WHERE cible_id = ? ORDER BY id DESC LIMIT ?",
+        (cible_id, n),
+    ).fetchall()
+    return [
+        {"date": date, "ok": bool(ok), "temps_ms": temps_ms, "erreur": erreur}
+        for date, ok, temps_ms, erreur in lignes
+    ]
+
+
+def taux_disponibilite(connexion, cible_id):
+    """Retourne le pourcentage de vérifications OK (ex. 97.5), ou None sans donnée."""
+    total, reussis = connexion.execute(
+        "SELECT COUNT(*), COALESCE(SUM(ok), 0) FROM resultats WHERE cible_id = ?",
+        (cible_id,),
+    ).fetchone()
+    if total == 0:
+        return None
+    return round(100 * reussis / total, 1)
 if __name__ == "__main__":
     init_db()
     init_db()  # un deuxième appel ne doit provoquer aucune erreur

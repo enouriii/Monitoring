@@ -14,9 +14,12 @@ from src.monitor.checks import check_http, check_ping, check_port
 from src.monitor.config import ConfigError, charger_config
 from src.monitor.storage import (
     connecter,
+    derniers_resultats,
     enregistrer_resultat,
     init_db,
+    lister_cibles,
     synchroniser_cibles,
+    taux_disponibilite,
 )
 
 logger = logging.getLogger(__name__)
@@ -81,6 +84,58 @@ def afficher_tableau(console, resultats):
         )
 
     console.print(tableau)
+def formater_taux(taux):
+    """Met le pourcentage en couleur : vert >= 99 %, jaune >= 90 %, rouge sinon."""
+    if taux is None:
+        return "[dim]aucune donnée[/]"
+    couleur = "green" if taux >= 99 else "yellow" if taux >= 90 else "red"
+    return f"[{couleur}]{taux:.1f} %[/]"
+
+
+def afficher_historique(console, nombre):
+    """Affiche la disponibilité de chaque cible et ses derniers résultats."""
+    init_db()
+    with closing(connecter()) as connexion:
+        cibles = lister_cibles(connexion)
+        if not cibles:
+            console.print("[yellow]Aucun historique : lance d'abord python main.py.[/]")
+            return 0
+
+        resume = Table(title="Disponibilité par cible")
+        resume.add_column("Nom")
+        resume.add_column("Type")
+        resume.add_column("Cible")
+        resume.add_column("Disponibilité", justify="right")
+
+        details = []
+        for cible_id, nom, type_cible, host in cibles:
+            resume.add_row(
+                escape(nom),
+                type_cible,
+                escape(host),
+                formater_taux(taux_disponibilite(connexion, cible_id)),
+            )
+
+            detail = Table(title=f"{escape(nom)} : derniers résultats")
+            detail.add_column("Date")
+            detail.add_column("Statut", justify="center")
+            detail.add_column("Temps (ms)", justify="right")
+            detail.add_column("Détail")
+            for resultat in derniers_resultats(connexion, cible_id, nombre):
+                statut = "[bold green]OK[/]" if resultat["ok"] else "[bold red]KO[/]"
+                temps = "-" if resultat["temps_ms"] is None else str(resultat["temps_ms"])
+                detail.add_row(
+                    resultat["date"].replace("T", " "),
+                    statut,
+                    temps,
+                    escape(resultat["erreur"] or ""),
+                )
+            details.append(detail)
+
+        console.print(resume)
+        for detail in details:
+            console.print(detail)
+    return 0
 
 def configurer_logs(niveau):
     """Écrit les logs dans monitor.log avec date, niveau et origine du message."""
@@ -98,19 +153,31 @@ def lire_arguments():
         description="Mini-monitoring : vérifie les cibles listées dans un fichier YAML."
     )
     parseur.add_argument(
-    "--config",
-    default="config.yaml",
-    help="chemin du fichier de configuration (défaut : config.yaml)",
+        "--config",
+        default="config.yaml",
+        help="chemin du fichier de configuration (défaut : config.yaml)",
     )
     parseur.add_argument(
         "--log-level",
         default="INFO",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         help="niveau de détail du fichier monitor.log (défaut : INFO)",
-        )
-    return parseur.parse_args()
-
-
+    )
+    parseur.add_argument(
+        "--historique",
+        action="store_true",
+        help="affiche l'historique enregistré au lieu de lancer les vérifications",
+    )
+    parseur.add_argument(
+        "--nombre",
+        type=int,
+        default=5,
+        help="résultats récents affichés par cible avec --historique (défaut : 5)",
+    )
+    args = parseur.parse_args()
+    if args.nombre < 1:
+        parseur.error("--nombre doit être supérieur ou égal à 1")
+    return args
 def main():
     """Lit la config, vérifie chaque cible, enregistre en base, affiche le tableau.
 
@@ -120,6 +187,14 @@ def main():
     args = lire_arguments()
     configurer_logs(args.log_level)
     console = Console()
+    if args.historique:
+        logger.info("Consultation de l'historique")
+        try:
+            return afficher_historique(console, args.nombre)
+        except sqlite3.Error as erreur:
+            logger.error("Erreur de base de données : %s", erreur)
+            console.print(f"[bold red]Erreur de base de données :[/] {escape(str(erreur))}")
+            return 3
 
     logger.info("Démarrage de la surveillance (config : %s)", args.config)
 
