@@ -1,5 +1,4 @@
-"""Envoi des alertes (e-mail)."""
-
+"""Envoi des alertes (e-mail et Telegram)."""
 import logging
 import os
 import smtplib
@@ -7,6 +6,7 @@ import ssl
 from email.message import EmailMessage
 from pathlib import Path
 
+import requests
 from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
@@ -59,4 +59,37 @@ def envoyer_email(sujet, message):
         return False
 
     logger.info("E-mail envoyé : %s", sujet)
+    return True
+def envoyer_telegram(message):
+    """Envoie un message d'alerte par Telegram.
+
+    Args:
+        message: texte à envoyer (4096 caractères au maximum).
+
+    Returns:
+        True si Telegram a accepté le message, False sinon.
+    """
+    load_dotenv(CHEMIN_ENV)
+    token = os.getenv("TELEGRAM_TOKEN")
+    chat_id = os.getenv("TELEGRAM_CHAT_ID")
+
+    if not token or not chat_id:
+        logger.error("Telegram non envoyé : configuration incomplète dans .env")
+        return False
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    try:
+        reponse = requests.post(
+            url, data={"chat_id": chat_id, "text": message}, timeout=10
+        )
+    except requests.RequestException as erreur:
+        # Jamais le message d'erreur complet : il contient l'URL, donc le token
+        logger.error("Telegram non envoyé : %s", type(erreur).__name__)
+        return False
+
+    if reponse.status_code != 200:
+        logger.error("Telegram a refusé le message : code %s", reponse.status_code)
+        return False
+
+    logger.info("Message Telegram envoyé")
     return True
