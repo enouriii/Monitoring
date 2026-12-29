@@ -26,6 +26,12 @@ CREATE TABLE IF NOT EXISTS resultats (
 
 CREATE INDEX IF NOT EXISTS idx_resultats_cible_date
     ON resultats (cible_id, date);
+CREATE TABLE IF NOT EXISTS alertes (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    cible_id  INTEGER NOT NULL REFERENCES cibles (id) ON DELETE CASCADE,
+    type      TEXT    NOT NULL CHECK (type IN ('panne', 'recuperation')),
+    date      TEXT    NOT NULL
+);
 """
 
 
@@ -124,3 +130,42 @@ def doit_alerter(connexion, cible_id, seuil=3):
     if len(derniers) < seuil:
         return False
     return all(not resultat["ok"] for resultat in derniers)
+def derniere_alerte(connexion, cible_id):
+    """Retourne le type de la dernière alerte d'une cible, ou None."""
+    ligne = connexion.execute(
+        "SELECT type FROM alertes WHERE cible_id = ? ORDER BY id DESC LIMIT 1",
+        (cible_id,),
+    ).fetchone()
+    return ligne[0] if ligne else None
+
+
+def evaluer_alerte(connexion, cible_id, seuil=3):
+    """Dit quelle alerte envoyer pour une cible.
+
+    Args:
+        connexion: connexion SQLite ouverte.
+        cible_id: identifiant de la cible.
+        seuil: nombre d'échecs consécutifs qui définit une panne.
+
+    Returns:
+        "panne", "recuperation", ou None si l'état n'a pas changé.
+    """
+    if derniere_alerte(connexion, cible_id) == "panne":
+        derniers = derniers_resultats(connexion, cible_id, 1)
+        if derniers and derniers[0]["ok"]:
+            return "recuperation"
+        return None
+
+    if doit_alerter(connexion, cible_id, seuil):
+        return "panne"
+    return None
+
+
+def enregistrer_alerte(connexion, cible_id, type_alerte):
+    """Mémorise qu'une alerte a été envoyée."""
+    date = datetime.now().isoformat(timespec="seconds")
+    with connexion:
+        connexion.execute(
+            "INSERT INTO alertes (cible_id, type, date) VALUES (?, ?, ?)",
+            (cible_id, type_alerte, date),
+        )

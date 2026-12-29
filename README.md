@@ -146,8 +146,8 @@ Copier `.env.example` en `.env` et y mettre les identifiants SMTP (mot de passe
 d'application Gmail). La fonction `envoyer_email` est disponible dans
 `src/monitor/alerts.py`, mais `main.py` ne l'appelle pas encore.
 
-## Alertes e-mail et Telegram (configuration)
+## Alertes e-mail et Telegram
 
-Copier `.env.example` en `.env` et y mettre les identifiants SMTP, le token du
-bot et le `chat_id`. Les fonctions `envoyer_email` et `envoyer_telegram` sont
-dans `src/monitor/alerts.py`, mais `main.py` ne les appelle pas encore.
+Copier `.env.example` en `.env` et le remplir. `python main.py` envoie une alerte
+après `seuil_echecs` échecs consécutifs, puis une seule à la récupération.
+L'historique des alertes envoyées est dans la table `alertes`.

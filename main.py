@@ -10,13 +10,15 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from src.monitor.alerts import notifier
 from src.monitor.checks import check_http, check_ping, check_port
 from src.monitor.config import ConfigError, charger_config, seuil_pour
 from src.monitor.storage import (
     connecter,
     derniers_resultats,
-    doit_alerter,
+    enregistrer_alerte,
     enregistrer_resultat,
+    evaluer_alerte,
     init_db,
     lister_cibles,
     synchroniser_cibles,
@@ -44,6 +46,24 @@ def verifier_cible(cible):
         raison = resultat["erreur"] or f"code {resultat['code']}"
         logger.warning("KO  %s (%s) : %s", cible["nom"], type_cible, raison)
     return resultat
+def traiter_alerte(connexion, cible, cible_id, resultat, seuil):
+    """Envoie une alerte seulement quand l'état d'une cible change."""
+    type_alerte = evaluer_alerte(connexion, cible_id, seuil)
+    if type_alerte is None:
+        return
+
+    if type_alerte == "panne":
+        sujet = f"PANNE : {cible['nom']}"
+        raison = resultat["erreur"] or f"code {resultat['code']}"
+        message = f"{seuil} échec(s) consécutif(s). Dernière erreur : {raison}"
+        logger.warning("ALERTE : %s est en panne", cible["nom"])
+    else:
+        sujet = f"RÉTABLI : {cible['nom']}"
+        message = "La cible répond de nouveau."
+        logger.info("RÉTABLI : %s répond de nouveau", cible["nom"])
+
+    if notifier(sujet, message):
+        enregistrer_alerte(connexion, cible_id, type_alerte)
 def executer_verifications(console, config):
     """Vérifie chaque cible, enregistre le résultat en base et détecte les pannes."""
     resultats = []
@@ -56,12 +76,7 @@ def executer_verifications(console, config):
                 enregistrer_resultat(connexion, cible_id, resultat)
 
                 seuil = seuil_pour(cible, config)
-                if doit_alerter(connexion, cible_id, seuil):
-                    logger.warning(
-                        "ALERTE : %s est en échec depuis au moins %d vérification(s) consécutive(s)",
-                        cible["nom"],
-                        seuil,
-                    )
+                traiter_alerte(connexion, cible, cible_id, resultat, seuil)
                 resultats.append((cible, resultat))
     return resultats
 

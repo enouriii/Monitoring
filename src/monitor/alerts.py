@@ -93,3 +93,8 @@ def envoyer_telegram(message):
 
     logger.info("Message Telegram envoyé")
     return True
+def notifier(sujet, message):
+    """Envoie l'alerte par e-mail et Telegram. True si au moins un canal réussit."""
+    email_ok = envoyer_email(sujet, message)
+    telegram_ok = envoyer_telegram(f"{sujet}\n{message}")
+    return email_ok or telegram_ok

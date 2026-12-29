@@ -19,3 +19,8 @@ cibles:
     type: port
     host: 127.0.0.1
     port: 9999
+  
+  - nom: Test panne
+    type: port
+    host: 127.0.0.1
+    port: 9999
