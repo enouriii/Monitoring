@@ -139,3 +139,9 @@ monitoring/
 - Vérification des certificats SSL et des ressources locales
 - Statistiques et tableau de bord Streamlit
 - Docker et intégration continue
+
+## Alertes par e-mail (configuration)
+
+Copier `.env.example` en `.env` et y mettre les identifiants SMTP (mot de passe
+d'application Gmail). La fonction `envoyer_email` est disponible dans
+`src/monitor/alerts.py`, mais `main.py` ne l'appelle pas encore.
