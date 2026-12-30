@@ -73,6 +73,19 @@ def traiter_alerte(connexion, cible, cible_id, resultat, seuil):
 
     if notifier(sujet, message):
         enregistrer_alerte(connexion, cible_id, type_alerte)
+def verifier_sans_planter(cible):
+    """Vérifie une cible et transforme une erreur imprévue en résultat KO."""
+    try:
+        return verifier_cible(cible)
+    except Exception as erreur:
+        logger.exception("Erreur interne pendant la vérification de %s", cible["nom"])
+        return {
+            "ok": False,
+            "code": None,
+            "temps_ms": 0,
+            "erreur": f"erreur interne : {type(erreur).__name__}",
+            "url": cible["host"],
+        }
 def executer_verifications(console, config):
     """Vérifie les cibles en parallèle, puis enregistre et alerte une par une."""
     resultats = []
@@ -81,8 +94,7 @@ def executer_verifications(console, config):
         ids = synchroniser_cibles(connexion, cibles)
         with console.status("Vérification en cours..."):
             with ThreadPoolExecutor(max_workers=MAX_THREADS) as executeur:
-                mesures = list(executeur.map(verifier_cible, cibles))
-
+                mesures = list(executeur.map(verifier_sans_planter, cibles))
             for cible, resultat in zip(cibles, mesures):
                 cible_id = ids[cible["nom"]]
                 enregistrer_resultat(connexion, cible_id, resultat)
