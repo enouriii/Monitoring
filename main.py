@@ -14,8 +14,8 @@ from rich.table import Table
 
 
 from src.monitor.alerts import notifier
-from src.monitor.checks import check_http, check_ping, check_port, check_ssl    
-from src.monitor.config import ConfigError, charger_config, seuil_pour
+from src.monitor.checks import check_http, check_ping, check_port, check_ssl, check_ressources    
+from src.monitor.config import ConfigError, charger_config, seuil_pour, SEUILS_RESSOURCES
 from src.monitor.storage import (
     connecter,
     derniers_resultats,
@@ -41,6 +41,9 @@ def verifier_cible(cible):
         resultat = check_port(cible["host"], cible["port"])
     elif type_cible == "ssl":
         resultat = check_ssl(cible["host"])
+    elif type_cible == "ressources":
+        seuils = {cle: cible[cle] for cle in SEUILS_RESSOURCES if cle in cible}
+        resultat = check_ressources(**seuils)
     else:
         resultat = check_ping(cible["host"])
 
@@ -107,6 +110,8 @@ def afficher_tableau(console, resultats):
             detail = f"code {resultat['code']}"
         elif resultat.get("jours") is not None:
             detail = f"expire dans {resultat['jours']} j"
+        elif resultat.get("detail"):
+            detail = resultat["detail"]
         else:
             detail = ""
         tableau.add_row(

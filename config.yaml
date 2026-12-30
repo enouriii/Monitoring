@@ -32,3 +32,10 @@ cibles:
   - nom: Certificat expiré (test)
     type: ssl
     host: expired.badssl.com
+
+  - nom: Mon PC
+    type: ressources
+    host: localhost
+    cpu_max: 90
+    ram_max: 90
+    disque_max: 90

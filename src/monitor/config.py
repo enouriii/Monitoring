@@ -4,7 +4,8 @@ from pathlib import Path
 
 import yaml
 
-TYPES_VALIDES = {"http", "port", "ping", "ssl"}
+TYPES_VALIDES = {"http", "port", "ping", "ssl", "ressources"}
+SEUILS_RESSOURCES = ("cpu_max", "ram_max", "disque_max")
 SEUIL_ECHECS_DEFAUT = 3
 
 
@@ -56,6 +57,17 @@ def _valider_cible(cible, numero):
         raise ConfigError(f"Cible n°{numero} : un 'port' numérique est obligatoire")
     if "seuil_echecs" in cible:
         _valider_seuil(cible["seuil_echecs"], f"Cible n°{numero}")
+    if cible["type"] == "ressources":
+        for cle in SEUILS_RESSOURCES:
+            valeur = cible.get(cle, 90)
+            if (
+                isinstance(valeur, bool)
+                or not isinstance(valeur, (int, float))
+                or not 0 < valeur <= 100
+            ):
+                raise ConfigError(
+                    f"Cible n°{numero} : '{cle}' doit être un nombre entre 0 et 100"
+                )
 def _valider_seuil(valeur, contexte):
     """Vérifie qu'un seuil est un entier supérieur ou égal à 1."""
     if isinstance(valeur, bool) or not isinstance(valeur, int) or valeur < 1:

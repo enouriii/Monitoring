@@ -165,3 +165,9 @@ Les cibles sont vérifiées en parallèle (10 threads au maximum).
 
 Une cible `type: ssl` (host sans `https://`) échoue s'il reste moins de 15 jours
 avant l'expiration du certificat.
+
+## Ressources système
+
+Une cible `type: ressources` (host `localhost`) surveille le CPU, la RAM et le
+disque de la machine qui exécute l'outil. Seuils : `cpu_max`, `ram_max`,
+`disque_max` (90 % par défaut).

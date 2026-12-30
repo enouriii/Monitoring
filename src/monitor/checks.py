@@ -6,7 +6,9 @@ import socket
 import ssl
 import subprocess
 import time
+import psutil
 
+from pathlib import Path    
 import requests
 
 logger = logging.getLogger(__name__)
@@ -140,6 +142,45 @@ def check_ssl(host, port=443, timeout=5):
 
     resultat = _construire_resultat(host, debut, ok, erreur=erreur)
     resultat["jours"] = jours
+    return resultat
+def check_ressources(cpu_max=90, ram_max=90, disque_max=90):
+    """Mesure le CPU, la RAM et le disque de la machine locale.
+
+    Args:
+        cpu_max, ram_max, disque_max: seuils en pourcentage.
+
+    Returns:
+        Le format commun, plus "detail" (les mesures en texte).
+        ok vaut False si une mesure dépasse strictement son seuil.
+    """
+    debut = time.perf_counter()
+    try:
+        mesures = [
+            ("CPU", psutil.cpu_percent(interval=1), cpu_max),
+            ("RAM", psutil.virtual_memory().percent, ram_max),
+            ("disque", psutil.disk_usage(Path.home().anchor).percent, disque_max),
+        ]
+    except OSError as exception:
+        resultat = _construire_resultat(
+            "localhost", debut, False, erreur=f"mesure impossible : {exception}"
+        )
+        resultat["detail"] = None
+        return resultat
+
+    depassements = [
+        f"{nom} {valeur:.0f} % (max {maximum} %)"
+        for nom, valeur, maximum in mesures
+        if valeur > maximum
+    ]
+    resultat = _construire_resultat(
+        "localhost",
+        debut,
+        not depassements,
+        erreur=", ".join(depassements) or None,
+    )
+    resultat["detail"] = " | ".join(
+        f"{nom} {valeur:.0f} %" for nom, valeur, _ in mesures
+    )
     return resultat
 
 def check_ping(host, timeout=3):

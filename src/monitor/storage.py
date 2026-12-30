@@ -41,12 +41,12 @@ def connecter(chemin=CHEMIN_DB):
     return connexion
 
 
-def _migrer_type_ssl(connexion):
-    """Autorise le type 'ssl' dans une base créée avant le jour 31."""
+def _migrer_types(connexion):
+    """Autorise les nouveaux types dans une ancienne base."""
     schema = connexion.execute(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'cibles'"
     ).fetchone()[0]
-    if "'ssl'" in schema:
+    if "'ressources'" in schema:
         return
 
     # Sans cette ligne, supprimer l'ancienne table effacerait aussi les résultats
@@ -57,8 +57,7 @@ def _migrer_type_ssl(connexion):
         CREATE TABLE cibles_nouvelle (
             id    INTEGER PRIMARY KEY AUTOINCREMENT,
             nom   TEXT    NOT NULL UNIQUE,
-            type  TEXT    NOT NULL CHECK (type IN ('http', 'port', 'ping', 'ssl')),
-            host  TEXT    NOT NULL,
+            type  TEXT    NOT NULL CHECK (type IN ('http', 'port', 'ping', 'ssl', 'ressources')),            host  TEXT    NOT NULL,
             port  INTEGER
         );
         INSERT INTO cibles_nouvelle (id, nom, type, host, port)
@@ -75,7 +74,7 @@ def init_db(chemin=CHEMIN_DB):
     """Crée les tables si besoin et met à jour une ancienne base."""
     with closing(connecter(chemin)) as connexion:
         connexion.executescript(SCHEMA)
-        _migrer_type_ssl(connexion)
+        _migrer_types(connexion)
         connexion.commit()
 
 def synchroniser_cibles(connexion, cibles):
