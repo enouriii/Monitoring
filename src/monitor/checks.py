@@ -3,12 +3,14 @@ import logging
 import platform
 import re
 import socket
+import ssl
 import subprocess
 import time
 
 import requests
 
 logger = logging.getLogger(__name__)
+SEUIL_SSL_JOURS = 15
 
 MARQUEURS_DNS = [
     "getaddrinfo",
@@ -99,6 +101,46 @@ def check_port(host, port, timeout=3):
     return _construire_resultat(cible, debut, True)
 HOTE_VALIDE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.:-]*$")
 
+def check_ssl(host, port=443, timeout=5):
+    """Lit le certificat d'un site et compte les jours avant son expiration.
+
+    Args:
+        host: nom de domaine seul, sans "https://".
+        port: port TLS.
+        timeout: délai maximal d'attente en secondes.
+
+    Returns:
+        Le format commun, plus "jours" (entier, ou None en cas d'échec).
+        ok vaut False s'il reste moins de SEUIL_SSL_JOURS jours.
+    """
+    debut = time.perf_counter()
+    jours = None
+    ok = False
+
+    try:
+        contexte = ssl.create_default_context()
+        with socket.create_connection((host, port), timeout=timeout) as connexion:
+            with contexte.wrap_socket(connexion, server_hostname=host) as tls:
+                certificat = tls.getpeercert()
+    except ssl.SSLCertVerificationError as exception:
+        erreur = f"certificat invalide : {exception.verify_message}"
+    except TimeoutError:
+        erreur = f"timeout (plus de {timeout} s)"
+    except socket.gaierror:
+        erreur = "DNS introuvable"
+    except ConnectionRefusedError:
+        erreur = "connexion refusée"
+    except OSError as exception:
+        erreur = f"erreur TLS ou réseau : {exception}"
+    else:
+        expiration = ssl.cert_time_to_seconds(certificat["notAfter"])
+        jours = int((expiration - time.time()) // 86400)
+        ok = jours >= SEUIL_SSL_JOURS
+        erreur = None if ok else f"certificat expire dans {jours} jour(s)"
+
+    resultat = _construire_resultat(host, debut, ok, erreur=erreur)
+    resultat["jours"] = jours
+    return resultat
 
 def check_ping(host, timeout=3):
     """Envoie un ping et retourne le même format de résultat que check_http."""

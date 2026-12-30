@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-TYPES_VALIDES = {"http", "port", "ping"}
+TYPES_VALIDES = {"http", "port", "ping", "ssl"}
 SEUIL_ECHECS_DEFAUT = 3
 
 

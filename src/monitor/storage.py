@@ -10,7 +10,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS cibles (
     id    INTEGER PRIMARY KEY AUTOINCREMENT,
     nom   TEXT    NOT NULL UNIQUE,
-    type  TEXT    NOT NULL CHECK (type IN ('http', 'port', 'ping')),
+    type  TEXT    NOT NULL CHECK (type IN ('http', 'port', 'ping', 'ssl')),
     host  TEXT    NOT NULL,
     port  INTEGER
 );
@@ -29,9 +29,8 @@ CREATE INDEX IF NOT EXISTS idx_resultats_cible_date
 CREATE TABLE IF NOT EXISTS alertes (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     cible_id  INTEGER NOT NULL REFERENCES cibles (id) ON DELETE CASCADE,
-    type      TEXT    NOT NULL CHECK (type IN ('panne', 'recuperation')),
-    date      TEXT    NOT NULL
-);
+    type     TEXT NOT NULL CHECK (type IN ('panne', 'recuperation')),
+    date      TEXT NOT NULL);
 """
 
 
@@ -42,10 +41,41 @@ def connecter(chemin=CHEMIN_DB):
     return connexion
 
 
+def _migrer_type_ssl(connexion):
+    """Autorise le type 'ssl' dans une base créée avant le jour 31."""
+    schema = connexion.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'cibles'"
+    ).fetchone()[0]
+    if "'ssl'" in schema:
+        return
+
+    # Sans cette ligne, supprimer l'ancienne table effacerait aussi les résultats
+    connexion.execute("PRAGMA foreign_keys = OFF")
+    connexion.executescript(
+        """
+        BEGIN;
+        CREATE TABLE cibles_nouvelle (
+            id    INTEGER PRIMARY KEY AUTOINCREMENT,
+            nom   TEXT    NOT NULL UNIQUE,
+            type  TEXT    NOT NULL CHECK (type IN ('http', 'port', 'ping', 'ssl')),
+            host  TEXT    NOT NULL,
+            port  INTEGER
+        );
+        INSERT INTO cibles_nouvelle (id, nom, type, host, port)
+            SELECT id, nom, type, host, port FROM cibles;
+        DROP TABLE cibles;
+        ALTER TABLE cibles_nouvelle RENAME TO cibles;
+        COMMIT;
+        """
+    )
+    connexion.execute("PRAGMA foreign_keys = ON")
+
+
 def init_db(chemin=CHEMIN_DB):
-    """Crée les tables si elles n'existent pas. Peut être appelée plusieurs fois."""
+    """Crée les tables si besoin et met à jour une ancienne base."""
     with closing(connecter(chemin)) as connexion:
         connexion.executescript(SCHEMA)
+        _migrer_type_ssl(connexion)
         connexion.commit()
 
 def synchroniser_cibles(connexion, cibles):

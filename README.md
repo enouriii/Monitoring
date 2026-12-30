@@ -160,3 +160,8 @@ pause, jusqu'à `Ctrl+C`.
 ## Performance
 
 Les cibles sont vérifiées en parallèle (10 threads au maximum).
+
+## Certificats SSL
+
+Une cible `type: ssl` (host sans `https://`) échoue s'il reste moins de 15 jours
+avant l'expiration du certificat.

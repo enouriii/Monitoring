@@ -24,3 +24,11 @@ cibles:
     type: port
     host: 127.0.0.1
     port: 9999
+
+  - nom: Certificat python.org
+    type: ssl
+    host: www.python.org
+
+  - nom: Certificat expiré (test)
+    type: ssl
+    host: expired.badssl.com
