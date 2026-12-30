@@ -26,6 +26,7 @@ from src.monitor.storage import (
     lister_cibles,
     synchroniser_cibles,
     taux_disponibilite,
+    statistiques,
 )
 
 logger = logging.getLogger(__name__)
@@ -199,6 +200,26 @@ def configurer_logs(niveau):
     )
     # urllib3 (utilisé par requests) est très bavard en DEBUG : on le calme
     logging.getLogger("urllib3").setLevel(logging.WARNING)
+
+def afficher_statistiques(console):
+    """Affiche la disponibilité et les temps de réponse par cible."""
+    init_db()
+    with closing(connecter()) as connexion:
+        lignes = statistiques(connexion)
+
+    tableau = Table(title="Statistiques (temps en ms sur 7 jours)")
+    tableau.add_column("Nom")
+    for titre in ("Dispo 24 h", "Dispo 7 j", "Temps moyen", "Pire temps", "Mesures"):
+        tableau.add_column(titre, justify="right")
+
+    cles = ("dispo_24h", "dispo_7j", "temps_moyen", "pire_temps", "total_7j")
+    for ligne in lignes:
+        valeurs = ["-" if ligne[cle] is None else f"{ligne[cle]:g}" for cle in cles]
+        tableau.add_row(escape(ligne["nom"]), *valeurs)
+
+    console.print(tableau)
+    return 0
+
 def lire_arguments():
     """Définit et lit les options de la ligne de commande."""
     parseur = argparse.ArgumentParser(
@@ -230,6 +251,11 @@ def lire_arguments():
         "--intervalle",
         type=int,
         help="relance les vérifications toutes les N secondes (Ctrl+C pour arrêter)",
+    )
+    parseur.add_argument(
+        "--stats",
+        action="store_true",
+        help="affiche les statistiques sur 24 h et 7 jours",
     )
     args = parseur.parse_args()
     if args.nombre < 1:
@@ -280,6 +306,8 @@ def main():
     args = lire_arguments()
     configurer_logs(args.log_level)
     console = Console()
+    if args.stats:
+        return afficher_statistiques(console)
     if args.historique:
         logger.info("Consultation de l'historique")
         try:

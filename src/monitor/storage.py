@@ -2,8 +2,7 @@
 
 import sqlite3
 from contextlib import closing
-from datetime import datetime
-
+from datetime import datetime, timedelta
 CHEMIN_DB = "monitor.db"
 
 SCHEMA = """
@@ -198,3 +197,39 @@ def enregistrer_alerte(connexion, cible_id, type_alerte):
             "INSERT INTO alertes (cible_id, type, date) VALUES (?, ?, ?)",
             (cible_id, type_alerte, date),
         )
+def statistiques(connexion, maintenant=None):
+    """Résume par cible la disponibilité et les temps de réponse.
+
+    Args:
+        connexion: connexion SQLite ouverte.
+        maintenant: date de référence (utile pour les tests).
+
+    Returns:
+        Une liste de dictionnaires. Les temps (ms) portent sur les
+        vérifications réussies des 7 derniers jours. None sans donnée.
+    """
+    maintenant = maintenant or datetime.now()
+    limites = {
+        "depuis_24h": (maintenant - timedelta(hours=24)).isoformat(timespec="seconds"),
+        "depuis_7j": (maintenant - timedelta(days=7)).isoformat(timespec="seconds"),
+    }
+    curseur = connexion.execute(
+        """
+        SELECT
+            c.nom AS nom,
+            COUNT(r.id) AS total_7j,
+            ROUND(100.0 * AVG(CASE WHEN r.date >= :depuis_24h THEN r.ok END), 1)
+                AS dispo_24h,
+            ROUND(100.0 * AVG(r.ok), 1) AS dispo_7j,
+            ROUND(AVG(CASE WHEN r.ok = 1 THEN r.temps_ms END)) AS temps_moyen,
+            MAX(CASE WHEN r.ok = 1 THEN r.temps_ms END) AS pire_temps
+        FROM cibles AS c
+        LEFT JOIN resultats AS r
+            ON r.cible_id = c.id AND r.date >= :depuis_7j
+        GROUP BY c.id
+        ORDER BY c.id
+        """,
+        limites,
+    )
+    colonnes = [colonne[0] for colonne in curseur.description]
+    return [dict(zip(colonnes, ligne)) for ligne in curseur.fetchall()]

@@ -171,3 +171,7 @@ avant l'expiration du certificat.
 Une cible `type: ressources` (host `localhost`) surveille le CPU, la RAM et le
 disque de la machine qui exécute l'outil. Seuils : `cpu_max`, `ram_max`,
 `disque_max` (90 % par défaut).
+## Statistiques
+
+`python main.py --stats` affiche la disponibilité sur 24 h et 7 jours, ainsi que
+le temps moyen et le pire temps des vérifications réussies sur 7 jours.
