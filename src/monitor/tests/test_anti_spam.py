@@ -3,8 +3,10 @@
 from unittest.mock import patch
 
 import pytest
+from rich.console import Console
 
-from main import traiter_alerte
+
+from main import traiter_alerte, executer_verifications
 from src.monitor.alerts import notifier
 from src.monitor.storage import (
     connecter,
@@ -83,3 +85,17 @@ def test_notifier(email_ok, telegram_ok, attendu):
             assert notifier("Sujet", "Texte") is attendu
     email.assert_called_once()
     telegram.assert_called_once()
+def test_scenario_complet_avec_fausse_cible(tmp_path):
+    chemin = tmp_path / "scenario.db"
+    init_db(chemin)
+    config = {"seuil_echecs": 3, "cibles": [CIBLE]}
+    reponses = [KO, KO, KO, KO, OK]
+
+    with patch("main.connecter", side_effect=lambda: connecter(chemin)):
+        with patch("main.check_ping", side_effect=reponses):
+            with patch("main.notifier", return_value=True) as faux_notifier:
+                for _ in reponses:
+                    executer_verifications(Console(quiet=True), config)
+
+    sujets = [appel.args[0] for appel in faux_notifier.call_args_list]
+    assert sujets == ["PANNE : Test", "RÉTABLI : Test"]
