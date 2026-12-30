@@ -175,3 +175,8 @@ disque de la machine qui exécute l'outil. Seuils : `cpu_max`, `ram_max`,
 
 `python main.py --stats` affiche la disponibilité sur 24 h et 7 jours, ainsi que
 le temps moyen et le pire temps des vérifications réussies sur 7 jours.
+
+## Graphiques
+
+`python main.py --graphique "NOM"` crée dans `rapports/` un PNG du temps de
+réponse de la cible.

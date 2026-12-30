@@ -16,6 +16,7 @@ from rich.table import Table
 from src.monitor.alerts import notifier
 from src.monitor.checks import check_http, check_ping, check_port, check_ssl, check_ressources    
 from src.monitor.config import ConfigError, charger_config, seuil_pour, SEUILS_RESSOURCES
+from src.monitor.rapport import charger_resultats, tracer_temps_reponse
 from src.monitor.storage import (
     connecter,
     derniers_resultats,
@@ -219,7 +220,19 @@ def afficher_statistiques(console):
 
     console.print(tableau)
     return 0
+def creer_graphique(console, nom):
+    """Crée le graphique d'une cible. Retourne 0, ou 1 sans donnée."""
+    init_db()
+    with closing(connecter()) as connexion:
+        donnees = charger_resultats(connexion, nom)
 
+    if donnees.empty:
+        console.print(f"[yellow]Aucune donnée pour la cible « {escape(nom)} ».[/]")
+        return 1
+
+    fichier = tracer_temps_reponse(donnees, nom)
+    console.print(f"[green]Graphique créé :[/] {fichier}")
+    return 0
 def lire_arguments():
     """Définit et lit les options de la ligne de commande."""
     parseur = argparse.ArgumentParser(
@@ -256,6 +269,11 @@ def lire_arguments():
         "--stats",
         action="store_true",
         help="affiche les statistiques sur 24 h et 7 jours",
+    )
+    parseur.add_argument(
+        "--graphique",
+        metavar="NOM",
+        help="crée le graphique PNG du temps de réponse de la cible NOM",
     )
     args = parseur.parse_args()
     if args.nombre < 1:
@@ -308,6 +326,8 @@ def main():
     console = Console()
     if args.stats:
         return afficher_statistiques(console)
+    if args.graphique:
+        return creer_graphique(console, args.graphique)
     if args.historique:
         logger.info("Consultation de l'historique")
         try:
