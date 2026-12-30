@@ -6,10 +6,12 @@ import sqlite3
 import sys
 import time
 from contextlib import closing
+from concurrent.futures import ThreadPoolExecutor
 
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
+
 
 from src.monitor.alerts import notifier
 from src.monitor.checks import check_http, check_ping, check_port
@@ -27,6 +29,7 @@ from src.monitor.storage import (
 )
 
 logger = logging.getLogger(__name__)
+MAX_THREADS = 10
 
 
 def verifier_cible(cible):
@@ -66,16 +69,18 @@ def traiter_alerte(connexion, cible, cible_id, resultat, seuil):
     if notifier(sujet, message):
         enregistrer_alerte(connexion, cible_id, type_alerte)
 def executer_verifications(console, config):
-    """Vérifie chaque cible, enregistre le résultat en base et détecte les pannes."""
+    """Vérifie les cibles en parallèle, puis enregistre et alerte une par une."""
     resultats = []
+    cibles = config["cibles"]
     with closing(connecter()) as connexion:
-        ids = synchroniser_cibles(connexion, config["cibles"])
+        ids = synchroniser_cibles(connexion, cibles)
         with console.status("Vérification en cours..."):
-            for cible in config["cibles"]:
-                resultat = verifier_cible(cible)
+            with ThreadPoolExecutor(max_workers=MAX_THREADS) as executeur:
+                mesures = list(executeur.map(verifier_cible, cibles))
+
+            for cible, resultat in zip(cibles, mesures):
                 cible_id = ids[cible["nom"]]
                 enregistrer_resultat(connexion, cible_id, resultat)
-
                 seuil = seuil_pour(cible, config)
                 traiter_alerte(connexion, cible, cible_id, resultat, seuil)
                 resultats.append((cible, resultat))

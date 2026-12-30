@@ -156,3 +156,7 @@ L'historique des alertes envoyées est dans la table `alertes`.
 
 `python main.py --intervalle 60` relance les vérifications après 60 secondes de
 pause, jusqu'à `Ctrl+C`.
+
+## Performance
+
+Les cibles sont vérifiées en parallèle (10 threads au maximum).
