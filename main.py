@@ -4,6 +4,7 @@ import argparse
 import logging
 import sqlite3
 import sys
+import time
 from contextlib import closing
 
 from rich.console import Console
@@ -199,10 +200,51 @@ def lire_arguments():
         default=5,
         help="résultats récents affichés par cible avec --historique (défaut : 5)",
     )
+    parseur.add_argument(
+        "--intervalle",
+        type=int,
+        help="relance les vérifications toutes les N secondes (Ctrl+C pour arrêter)",
+    )
     args = parseur.parse_args()
     if args.nombre < 1:
         parseur.error("--nombre doit être supérieur ou égal à 1")
+    if args.intervalle is not None and args.intervalle < 1:
+        parseur.error("--intervalle doit être supérieur ou égal à 1")
     return args
+def lancer_cycle(console, config):
+    """Fait une ronde complète et retourne le code de sortie (0, 2 ou 3)."""
+    try:
+        init_db()
+        resultats = executer_verifications(console, config)
+    except sqlite3.Error as erreur:
+        logger.error("Erreur de base de données : %s", erreur)
+        console.print(f"[bold red]Erreur de base de données :[/] {escape(str(erreur))}")
+        return 3
+
+    afficher_tableau(console, resultats)
+
+    nb_ko = sum(1 for _, resultat in resultats if not resultat["ok"])
+    logger.info("Fin de la surveillance : %d cible(s) en échec sur %d", nb_ko, len(resultats))
+    if nb_ko == 0:
+        console.print(f"[green]Toutes les cibles sont OK ({len(resultats)}).[/]")
+        return 0
+    console.print(f"[red]{nb_ko} cible(s) en échec sur {len(resultats)}.[/]")
+    return 2
+
+
+def surveiller_en_boucle(console, config, intervalle):
+    """Répète les rondes jusqu'à Ctrl+C."""
+    try:
+        while True:
+            lancer_cycle(console, config)
+            console.print(
+                f"[dim]Prochaine vérification dans {intervalle} s (Ctrl+C pour arrêter)[/]"
+            )
+            time.sleep(intervalle)
+    except KeyboardInterrupt:
+        logger.info("Surveillance arrêtée par l'utilisateur")
+        console.print("\n[yellow]Surveillance arrêtée.[/]")
+        return 0
 def main():
     """Lit la config, vérifie chaque cible, enregistre en base, affiche le tableau.
 
@@ -230,13 +272,9 @@ def main():
         console.print(f"[bold red]Erreur de configuration :[/] {escape(str(erreur))}")
         return 1
 
-    try:
-        init_db()
-        resultats = executer_verifications(console, config)
-    except sqlite3.Error as erreur:
-        logger.error("Erreur de base de données : %s", erreur)
-        console.print(f"[bold red]Erreur de base de données :[/] {escape(str(erreur))}")
-        return 3
+    if args.intervalle:
+        return surveiller_en_boucle(console, config, args.intervalle)
+    return lancer_cycle(console, config)
 
     afficher_tableau(console, resultats)
 

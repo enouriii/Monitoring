@@ -151,3 +151,8 @@ d'application Gmail). La fonction `envoyer_email` est disponible dans
 Copier `.env.example` en `.env` et le remplir. `python main.py` envoie une alerte
 après `seuil_echecs` échecs consécutifs, puis une seule à la récupération.
 L'historique des alertes envoyées est dans la table `alertes`.
+
+## Surveillance continue
+
+`python main.py --intervalle 60` relance les vérifications après 60 secondes de
+pause, jusqu'à `Ctrl+C`.
