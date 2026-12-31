@@ -191,3 +191,8 @@ et la courbe de ses temps de réponse. Le bouton « Actualiser » relit la base.
 ## Qualité du code
 
 `ruff check .` vérifie le style du projet (règles dans `ruff.toml`).
+
+## Tests
+
+`pytest` lance les tests. `pytest --cov --cov-report=term-missing` affiche la
+couverture.
