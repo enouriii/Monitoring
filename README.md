@@ -188,3 +188,6 @@ réponse de la cible.
 
 La page permet de choisir une cible pour voir sa disponibilité (24 h et 7 jours)
 et la courbe de ses temps de réponse. Le bouton « Actualiser » relit la base.
+## Qualité du code
+
+`ruff check .` vérifie le style du projet (règles dans `ruff.toml`).

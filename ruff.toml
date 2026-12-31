@@ -1,0 +1,10 @@
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I", "N", "D103", "PLR0915"]
+
+[lint.pylint]
+max-statements = 30
+
+[lint.per-file-ignores]
+"src/monitor/tests/*.py" = ["D103"]

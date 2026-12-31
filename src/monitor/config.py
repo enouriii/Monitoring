@@ -34,7 +34,7 @@ def charger_config(chemin):
     if "seuil_echecs" in contenu:
         _valider_seuil(contenu["seuil_echecs"], "Configuration")
     contenu.setdefault("seuil_echecs", SEUIL_ECHECS_DEFAUT)
- 
+
     return contenu
 
 

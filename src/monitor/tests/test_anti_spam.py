@@ -5,8 +5,7 @@ from unittest.mock import patch
 import pytest
 from rich.console import Console
 
-
-from main import traiter_alerte, executer_verifications
+from main import executer_verifications, traiter_alerte
 from src.monitor.alerts import notifier
 from src.monitor.storage import (
     connecter,

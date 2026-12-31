@@ -6,7 +6,7 @@ import streamlit as st
 
 from src.monitor.config import ConfigError, charger_config
 from src.monitor.rapport import charger_resultats
-from src.monitor.storage import connecter, dernier_etat, init_db, statistiques, alertes_recentes
+from src.monitor.storage import alertes_recentes, connecter, dernier_etat, init_db, statistiques
 
 
 def formater_taux(valeur):

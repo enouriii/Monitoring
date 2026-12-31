@@ -13,7 +13,6 @@ from src.monitor.storage import (
     taux_disponibilite,
 )
 
-
 # ---------- Outils de test ----------
 
 @pytest.fixture

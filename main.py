@@ -5,17 +5,16 @@ import logging
 import sqlite3
 import sys
 import time
-from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-
 from src.monitor.alerts import notifier
-from src.monitor.checks import check_http, check_ping, check_port, check_ssl, check_ressources    
-from src.monitor.config import ConfigError, charger_config, seuil_pour, SEUILS_RESSOURCES
+from src.monitor.checks import check_http, check_ping, check_port, check_ressources, check_ssl
+from src.monitor.config import SEUILS_RESSOURCES, ConfigError, charger_config, seuil_pour
 from src.monitor.rapport import charger_resultats, detecter_anomalies, tracer_temps_reponse
 from src.monitor.storage import (
     connecter,
@@ -25,9 +24,9 @@ from src.monitor.storage import (
     evaluer_alerte,
     init_db,
     lister_cibles,
+    statistiques,
     synchroniser_cibles,
     taux_disponibilite,
-    statistiques,
 )
 
 logger = logging.getLogger(__name__)
@@ -355,14 +354,5 @@ def main():
         return surveiller_en_boucle(console, config, args.intervalle)
     return lancer_cycle(console, config)
 
-    afficher_tableau(console, resultats)
-
-    nb_ko = sum(1 for _, resultat in resultats if not resultat["ok"])
-    logger.info("Fin de la surveillance : %d cible(s) en échec sur %d", nb_ko, len(resultats))
-    if nb_ko == 0:
-        console.print(f"[green]Toutes les cibles sont OK ({len(resultats)}).[/]")
-        return 0
-    console.print(f"[red]{nb_ko} cible(s) en échec sur {len(resultats)}.[/]")
-    return 2
 if __name__ == "__main__":
     sys.exit(main())

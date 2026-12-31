@@ -3,6 +3,7 @@
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timedelta
+
 CHEMIN_DB = "monitor.db"
 
 SCHEMA = """
@@ -56,7 +57,10 @@ def _migrer_types(connexion):
         CREATE TABLE cibles_nouvelle (
             id    INTEGER PRIMARY KEY AUTOINCREMENT,
             nom   TEXT    NOT NULL UNIQUE,
-            type  TEXT    NOT NULL CHECK (type IN ('http', 'port', 'ping', 'ssl', 'ressources')),            host  TEXT    NOT NULL,
+            type  TEXT    NOT NULL CHECK (
+                type IN ('http', 'port', 'ping', 'ssl', 'ressources')
+            ),
+            host  TEXT    NOT NULL,
             port  INTEGER
         );
         INSERT INTO cibles_nouvelle (id, nom, type, host, port)

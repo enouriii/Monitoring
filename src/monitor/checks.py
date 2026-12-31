@@ -6,9 +6,9 @@ import socket
 import ssl
 import subprocess
 import time
-import psutil
+from pathlib import Path
 
-from pathlib import Path    
+import psutil
 import requests
 
 logger = logging.getLogger(__name__)
