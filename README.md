@@ -180,3 +180,4 @@ le temps moyen et le pire temps des vérifications réussies sur 7 jours.
 
 `python main.py --graphique "NOM"` crée dans `rapports/` un PNG du temps de
 réponse de la cible.
+

@@ -16,7 +16,7 @@ from rich.table import Table
 from src.monitor.alerts import notifier
 from src.monitor.checks import check_http, check_ping, check_port, check_ssl, check_ressources    
 from src.monitor.config import ConfigError, charger_config, seuil_pour, SEUILS_RESSOURCES
-from src.monitor.rapport import charger_resultats, tracer_temps_reponse
+from src.monitor.rapport import charger_resultats, detecter_anomalies, tracer_temps_reponse
 from src.monitor.storage import (
     connecter,
     derniers_resultats,
@@ -232,6 +232,11 @@ def creer_graphique(console, nom):
 
     fichier = tracer_temps_reponse(donnees, nom)
     console.print(f"[green]Graphique créé :[/] {fichier}")
+    moyenne, ecart_type, anomalies = detecter_anomalies(donnees)
+    console.print(
+        f"Moyenne : {moyenne:.0f} ms | écart-type : {ecart_type:.0f} ms | "
+        f"anomalies : {len(anomalies)}"
+    )
     return 0
 def lire_arguments():
     """Définit et lit les options de la ligne de commande."""
