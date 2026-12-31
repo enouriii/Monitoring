@@ -6,7 +6,7 @@ import streamlit as st
 
 from src.monitor.config import ConfigError, charger_config
 from src.monitor.rapport import charger_resultats
-from src.monitor.storage import connecter, dernier_etat, init_db, statistiques
+from src.monitor.storage import connecter, dernier_etat, init_db, statistiques, alertes_recentes
 
 
 def formater_taux(valeur):
@@ -53,6 +53,12 @@ def main():
         gauche.metric("Cibles OK", sum(ligne["État"] == "OK" for ligne in lignes))
         droite.metric("Cibles KO", sum(ligne["État"] == "KO" for ligne in lignes))
         st.dataframe(lignes, hide_index=True)
+        st.subheader("Alertes récentes")
+        alertes = alertes_recentes(connexion)
+        if alertes:
+            st.dataframe(alertes, hide_index=True)
+        else:
+            st.caption("Aucune alerte enregistrée.")
 
         afficher_detail(noms, statistiques(connexion), connexion)
 

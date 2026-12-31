@@ -268,3 +268,19 @@ def dernier_etat(connexion, noms):
             }
         )
     return lignes
+def alertes_recentes(connexion, limite=10):
+    """Retourne les dernières alertes, de la plus récente à la plus ancienne."""
+    lignes = connexion.execute(
+        """
+        SELECT a.date, c.nom, a.type
+        FROM alertes AS a
+        JOIN cibles AS c ON c.id = a.cible_id
+        ORDER BY a.id DESC
+        LIMIT ?
+        """,
+        (limite,),
+    ).fetchall()
+    return [
+        {"Date": date, "Cible": nom, "Alerte": type_alerte}
+        for date, nom, type_alerte in lignes
+    ]
