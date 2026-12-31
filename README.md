@@ -181,3 +181,7 @@ le temps moyen et le pire temps des vérifications réussies sur 7 jours.
 `python main.py --graphique "NOM"` crée dans `rapports/` un PNG du temps de
 réponse de la cible.
 
+## Tableau de bord
+
+`streamlit run dashboard.py` affiche l'état actuel des cibles sur
+`http://localhost:8501`. Les données viennent de `python main.py`.

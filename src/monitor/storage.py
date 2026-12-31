@@ -233,3 +233,38 @@ def statistiques(connexion, maintenant=None):
     )
     colonnes = [colonne[0] for colonne in curseur.description]
     return [dict(zip(colonnes, ligne)) for ligne in curseur.fetchall()]
+def dernier_etat(connexion, noms):
+    """Retourne la dernière mesure de chaque cible demandée.
+
+    Args:
+        connexion: connexion SQLite ouverte.
+        noms: noms des cibles, dans l'ordre d'affichage.
+
+    Returns:
+        Une liste de dictionnaires (une ligne par cible).
+    """
+    lignes = []
+    for nom in noms:
+        mesure = connexion.execute(
+            """
+            SELECT r.date, r.ok, r.temps_ms, r.erreur
+            FROM resultats AS r
+            JOIN cibles AS c ON c.id = r.cible_id
+            WHERE c.nom = ?
+            ORDER BY r.id DESC
+            LIMIT 1
+            """,
+            (nom,),
+        ).fetchone()
+        date, ok, temps_ms, erreur = mesure or (None, None, None, None)
+        etat = "Aucune mesure" if ok is None else ("OK" if ok else "KO")
+        lignes.append(
+            {
+                "Cible": nom,
+                "État": etat,
+                "Temps (ms)": temps_ms,
+                "Dernière mesure": date,
+                "Erreur": erreur,
+            }
+        )
+    return lignes
