@@ -196,3 +196,11 @@ et la courbe de ses temps de réponse. Le bouton « Actualiser » relit la base.
 
 `pytest` lance les tests. `pytest --cov --cov-report=term-missing` affiche la
 couverture.
+
+## Docker
+
+```bash
+docker build -t monitoring .
+docker run -d --name monitoring --env-file .env monitoring
+docker logs -f monitoring
+```
