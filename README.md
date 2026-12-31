@@ -185,3 +185,6 @@ réponse de la cible.
 
 `streamlit run dashboard.py` affiche l'état actuel des cibles sur
 `http://localhost:8501`. Les données viennent de `python main.py`.
+
+La page permet de choisir une cible pour voir sa disponibilité (24 h et 7 jours)
+et la courbe de ses temps de réponse. Le bouton « Actualiser » relit la base.
